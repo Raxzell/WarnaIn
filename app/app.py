@@ -58,8 +58,7 @@ from app.components import (
 # 1. Page Configuration & Editorial CSS
 # ==========================================
 st.set_page_config(
-    page_title="WarnaIn v3 — 3-Paradigm Colorization Studio",
-    page_icon="📰",
+    page_title="WarnaIn",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -674,7 +673,7 @@ st.markdown(
     f"""
     <div class="dateline">
       <span>{current_date_str}</span>
-      <span>EDITION V3 · MULTI-PARADIGM BENCHMARK (CNN vs GAN vs TRANSFORMER)</span>
+      <span>MULTI-PARADIGM BENCHMARK (CNN vs GAN vs TRANSFORMER)</span>
     </div>
     <header class="masthead">
       <h1>WarnaIn</h1>
@@ -882,7 +881,7 @@ with tab_studio:
             st.download_button(
                 label="Download Colorized Plate (PNG)",
                 data=buf.getvalue(),
-                file_name=f"WarnaIn_v3_{engine_key}_{int(time.time())}.png",
+                file_name=f"WarnaIn_{engine_key}_{int(time.time())}.png",
                 mime="image/png",
                 use_container_width=True,
             )
@@ -1157,7 +1156,7 @@ with tab_inspect:
 st.markdown(
     """
     <div class="foot">
-      <span>WarnaIn v3 — Multi-Paradigm Deep Learning Colorization (CNN · GAN · Transformer)</span>
+      <span>WarnaIn — Multi-Paradigm Deep Learning Colorization (CNN · GAN · Transformer)</span>
       <span>LO3 &amp; LO4 Academic Benchmark Edition</span>
     </div>
     """,

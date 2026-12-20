@@ -35,7 +35,7 @@ WarnaIn/
 │   ├── evaluate.py              # COCO 2017 benchmark script
 │   └── utils.py                 # Color transforms, category priors, metrics
 ├── notebooks/
-│   └── WarnaIn_v3_Training_Benchmark.ipynb
+│   └── WarnaIn_Training_Benchmark.ipynb
 ├── checkpoints/
 │   └── README.md
 ├── assets/sample_images/
@@ -85,7 +85,7 @@ python -m src.train --engine pix2pix --epochs 20 --batch_size 8 --device cuda
 python -m src.train --engine transformer --epochs 20 --batch_size 8 --device cuda
 ```
 
-Alternatively, open `notebooks/WarnaIn_v3_Training_Benchmark.ipynb` in VS Code or Google Colab.
+Alternatively, open `notebooks/WarnaIn_Training_Benchmark.ipynb` in VS Code or Google Colab.
 
 ### Run Benchmark (COCO 2017 Test Split)
 
