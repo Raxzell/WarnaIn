@@ -40,7 +40,6 @@ WarnaIn/
 │   └── README.md
 ├── assets/sample_images/
 ├── .streamlit/config.toml
-├── streamlit_app.py
 ├── requirements.txt
 ├── packages.txt
 └── README.md
@@ -68,7 +67,7 @@ pip install -r requirements.txt
 ### 2. Run the Web App
 
 ```bash
-streamlit run streamlit_app.py
+streamlit run app/app.py
 ```
 
 Open `http://localhost:8501` in your browser.
