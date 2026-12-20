@@ -282,7 +282,7 @@ def render_paradigm_insight_cards():
         """
         <div style="margin-top:22px;border-top:4px double #000;padding-top:14px;">
           <span style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#4A4A47;">
-            ARCHITECTURAL BEHAVIOR &amp; LIMITATION ANALYSIS (LO3 &amp; LO4)
+            ARCHITECTURAL BEHAVIOR &amp; LIMITATION ANALYSIS
           </span>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:10px;border-top:1px solid #000;border-bottom:1px solid #000;">
             <div style="padding:12px 16px 12px 0;">
@@ -290,11 +290,11 @@ def render_paradigm_insight_cards():
                 1. CNN: ResNet-18 U-Net
               </h3>
               <p style="font-size:12.5px;color:#4A4A47;margin:0 0 6px 0;font-weight:600;">
-                Paradigma: Direct Pixel Regression (Smooth L1 + MSE)
+                Paradigm: Direct Pixel Regression (Smooth L1 + MSE)
               </p>
               <p style="font-family:'Old Standard TT',serif;font-size:0.95rem;line-height:1.5;margin:0;">
-                <b>Karakteristik:</b> Struktur tepi objek sangat tajam berkat <i>multi-scale skip connections</i>.<br>
-                <b>Limitasi (LO4):</b> Mengalami efek <i>regression-to-the-mean</i> pada objek multimodal sehingga saturasi warna cenderung lebih konservatif/aman (pastel/sepia).
+                <b>Characteristic:</b> Multi-scale skip connections help retain spatial boundary detail in chrominance prediction.<br>
+                <b>Limitation:</b> In our setup, pixel regression tends to exhibit <i>regression-to-the-mean</i> on color-ambiguous objects, resulting in conservative or muted hues.
               </p>
             </div>
             <div style="padding:12px 16px;border-left:1px solid #B9B8B2;">
@@ -302,11 +302,11 @@ def render_paradigm_insight_cards():
                 2. GAN: Pix2Pix cGAN
               </h3>
               <p style="font-size:12.5px;color:#4A4A47;margin:0 0 6px 0;font-weight:600;">
-                Paradigma: Adversarial Learning (U-Net + PatchGAN 70×70)
+                Paradigm: Adversarial Learning (U-Net + PatchGAN 70×70)
               </p>
               <p style="font-family:'Old Standard TT',serif;font-size:0.95rem;line-height:1.5;margin:0;">
-                <b>Karakteristik:</b> Discriminator PatchGAN mendorong generator menghasilkan warna yang jauh lebih <i>vibrant</i>, berani, dan kontras tinggi.<br>
-                <b>Limitasi (LO4):</b> Rentan terhadap ketidakstabilan adversarial yang dapat memicu risiko artefak mikro atau <i>color bleeding</i> pada batas frekuensi tinggi.
+                <b>Characteristic:</b> Adversarial feedback from the PatchGAN discriminator encourages stronger local color contrast.<br>
+                <b>Limitation:</b> In our setup, adversarial training tends to be less stable and may introduce minor color bleeding or chromatic artifacts along high-frequency boundaries.
               </p>
             </div>
             <div style="padding:12px 0 12px 16px;border-left:1px solid #B9B8B2;">
@@ -314,11 +314,11 @@ def render_paradigm_insight_cards():
                 3. Transformer: Swin-UNet
               </h3>
               <p style="font-size:12.5px;color:#4A4A47;margin:0 0 6px 0;font-weight:600;">
-                Paradigma: Windowed Multi-Head Self-Attention (W-MSA)
+                Paradigm: Windowed Multi-Head Self-Attention (W-MSA)
               </p>
               <p style="font-family:'Old Standard TT',serif;font-size:0.95rem;line-height:1.5;margin:0;">
-                <b>Karakteristik:</b> Mekanisme <i>Self-Attention</i> menangkap dependensi spasial jarak jauh sehingga konsistensi semantik global paling koheren.<br>
-                <b>Limitasi (LO4):</b> Kompleksitas komputasi kuadratik pada window attention membutuhkan waktu inferensi (latency) dan memori lebih besar.
+                <b>Characteristic:</b> Windowed <i>Self-Attention</i> aggregates broader spatial context, helping keep color tone consistent across regions.<br>
+                <b>Limitation:</b> In our setup, window-based attention tends to incur higher inference latency and memory usage than convolutional baselines.
               </p>
             </div>
           </div>
@@ -393,7 +393,7 @@ def render_cielab_inspector(colorized_rgb: np.ndarray):
         st.markdown('<h2 class="serif-sub">1. L* Channel (Luminance)</h2>', unsafe_allow_html=True)
         st.image(L_channel, use_container_width=True, clamp=True)
         st.markdown(
-            '<p class="plate-cap">Monochrome lightness intensity (0–100, normalized to [-1, 1] for model input) preserving 100% of original edge geometry.</p>',
+            '<p class="plate-cap">Monochrome lightness intensity (0–100, normalized to [-1, 1] for model input); the L* channel is not modified by the network.</p>',
             unsafe_allow_html=True,
         )
 

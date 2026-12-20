@@ -1,0 +1,65 @@
+{
+  "timestamp_utc": "2026-12-20T12:50:44.957572Z",
+  "mode": "full_or_subset_training",
+  "seed": 42,
+  "pytorch_version": "2.14.1+cu130",
+  "cuda_version": "13.0",
+  "device": "cuda",
+  "gpu_name": "Tesla T4",
+  "amp": true,
+  "image_size": [
+    224,
+    224
+  ],
+  "batch_size": 16,
+  "num_workers": 2,
+  "patience": 7,
+  "best_criterion": "lowest_val_mae_ab",
+  "train_images_used": 2000,
+  "val_images_used": 500,
+  "data_root": "/content/data_splits",
+  "models": {
+    "resnet_unet": {
+      "engine": "resnet_unet",
+      "lr": 0.0002,
+      "epochs_requested": 12,
+      "epochs_ran": 12,
+      "best_epoch": 8,
+      "best_val_mae_ab": 8.5231,
+      "total_time_sec": 357.02,
+      "total_time_human": "5m 57s",
+      "checkpoint_path": "/content/training_kit/outputs/checkpoints_new/resnet_unet_best.pth",
+      "loss_csv": "/content/training_kit/outputs/reports_new/loss_resnet_unet.csv",
+      "loss_curve_png": "/content/training_kit/outputs/reports_new/loss_curve_resnet_unet.png"
+    },
+    "transformer": {
+      "engine": "transformer",
+      "lr": 0.00015,
+      "epochs_requested": 12,
+      "epochs_ran": 12,
+      "best_epoch": 11,
+      "best_val_mae_ab": 9.024,
+      "total_time_sec": 638.57,
+      "total_time_human": "10m 39s",
+      "checkpoint_path": "/content/training_kit/outputs/checkpoints_new/transformer_best.pth",
+      "loss_csv": "/content/training_kit/outputs/reports_new/loss_transformer.csv",
+      "loss_curve_png": "/content/training_kit/outputs/reports_new/loss_curve_transformer.png"
+    },
+    "pix2pix": {
+      "engine": "pix2pix",
+      "lr": 0.0002,
+      "epochs_requested": 12,
+      "epochs_ran": 12,
+      "best_epoch": 7,
+      "best_val_mae_ab": 10.862,
+      "total_time_sec": 422.75,
+      "total_time_human": "7m 03s",
+      "checkpoint_path": "/content/training_kit/outputs/checkpoints_new/pix2pix_best.pth",
+      "loss_csv": "/content/training_kit/outputs/reports_new/loss_pix2pix.csv",
+      "loss_curve_png": "/content/training_kit/outputs/reports_new/loss_curve_pix2pix.png",
+      "discriminator_checkpoint_path": "/content/training_kit/outputs/checkpoints_new/pix2pix_discriminator_best.pth"
+    }
+  },
+  "overall_training_time_sec": 442.95,
+  "overall_training_time_human": "7m 23s"
+}

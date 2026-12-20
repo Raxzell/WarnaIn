@@ -783,12 +783,12 @@ with tab_studio:
         )
 
         fallback_options = {
-            "Sample: Nature & Landscape": os.path.join(sample_dir, "nature_landscape.jpg"),
             "Sample: Historic Architecture": os.path.join(sample_dir, "historic_building.jpg"),
-            "Sample: Vintage Portrait": os.path.join(sample_dir, "vintage_portrait.jpg"),
-            "Archive: Schoolchildren in Sukabumi": os.path.join(sample_dir, "vintage_bw_13_murid_sekolah_sukabumi.jpg"),
-            "Archive: Pasar Senen, Old Batavia": os.path.join(sample_dir, "vintage_bw_01_pasar_senen_batavia.jpg"),
             "Archive: Rice Terraces & Volcano": os.path.join(sample_dir, "vintage_bw_12_sawah_latar_gunung_berapi.jpg"),
+            "Archive: Pasar Senen, Old Batavia": os.path.join(sample_dir, "vintage_bw_01_pasar_senen_batavia.jpg"),
+            "Archive: Schoolchildren in Sukabumi": os.path.join(sample_dir, "vintage_bw_13_murid_sekolah_sukabumi.jpg"),
+            "Sample: Nature & Landscape": os.path.join(sample_dir, "nature_landscape.jpg"),
+            "Sample: Vintage Portrait": os.path.join(sample_dir, "vintage_portrait.jpg"),
         }
         if coco_images:
             cat_tag = "All" if selected_category == "general" else selected_category.capitalize()
@@ -826,7 +826,7 @@ with tab_studio:
             "Chroma Vibrancy",
             min_value=0.60,
             max_value=1.80,
-            value=1.05,
+            value=1.00,
             step=0.05,
         )
         warmth_deg = st.slider(
@@ -909,7 +909,7 @@ with tab_studio:
     with col_lead:
         st.markdown('<h2 class="lead-h2">Vintage Frames, Reimagined Hue</h2>', unsafe_allow_html=True)
         st.markdown(
-            '<p class="lead-deck">Slide the dividing rule to compare the monochrome original against the neural reconstruction. Fine edge geometry remains untouched—only the chromatic channels are synthesized.</p>',
+            '<p class="lead-deck">Slide the dividing rule to compare the monochrome original against the neural reconstruction. Only the chromatic channels are predicted—the L* channel is not modified by the network.</p>',
             unsafe_allow_html=True,
         )
 
@@ -933,8 +933,8 @@ with tab_studio:
             <div class="cols">
               <section class="col">
                 <h2>Why CIE L*a*b*?</h2>
-                <p class="dropcap">Standard RGB entangles luminance and color across all three channels. CIE L*a*b* decouples them cleanly, preserving the full monochrome structure while the neural network predicts only chromaticity.</p>
-                <p>The L* channel (normalized to [-1, 1]) retains original edges, film grain, and shadow depth, whereas the a* and b* axes encode the green–red and blue–yellow chrominance planes.</p>
+                <p class="dropcap">Standard RGB entangles luminance and color across all three channels. CIE L*a*b* decouples them cleanly, so the L* channel is not modified by the network while only chromaticity is predicted.</p>
+                <p>The L* channel (normalized to [-1, 1]) stays separate from neural prediction, whereas the a* and b* axes encode the green–red and blue–yellow chrominance planes.</p>
               </section>
               <section class="col">
                 <h2>Three Paradigms Benchmarked</h2>
@@ -1046,7 +1046,7 @@ with tab_exp:
                 c1, c2, c3, c4 = st.columns(4, gap="small")
 
                 with c1:
-                    st.markdown('<h2 class="serif-sub">1. Input Grayscale (L*)</h2>', unsafe_allow_html=True)
+                    st.markdown('<h2 class="serif-sub">Input Grayscale (L*)</h2>', unsafe_allow_html=True)
                     st.image(input_plate_rgb, use_container_width=True)
                     st.markdown(
                         f"""
@@ -1073,17 +1073,17 @@ with tab_exp:
                     )
 
                 with c2:
-                    st.markdown('<h2 class="serif-sub">2. ResNet-18 U-Net</h2>', unsafe_allow_html=True)
+                    st.markdown('<h2 class="serif-sub">1. CNN: ResNet-18 U-Net</h2>', unsafe_allow_html=True)
                     st.image(out_cnn, use_container_width=True)
                     render_compact_model_metrics(psnr_cnn, ssim_cnn, mae_cnn, lat_cnn)
 
                 with c3:
-                    st.markdown('<h2 class="serif-sub">3. Pix2Pix GAN</h2>', unsafe_allow_html=True)
+                    st.markdown('<h2 class="serif-sub">2. GAN: Pix2Pix cGAN</h2>', unsafe_allow_html=True)
                     st.image(out_gan, use_container_width=True)
                     render_compact_model_metrics(psnr_gan, ssim_gan, mae_gan, lat_gan)
 
                 with c4:
-                    st.markdown('<h2 class="serif-sub">4. Swin-UNet ViT</h2>', unsafe_allow_html=True)
+                    st.markdown('<h2 class="serif-sub">3. Transformer: Swin-UNet</h2>', unsafe_allow_html=True)
                     st.image(out_vit, use_container_width=True)
                     render_compact_model_metrics(psnr_vit, ssim_vit, mae_vit, lat_vit)
 
@@ -1162,7 +1162,7 @@ with tab_inspect:
                 """
                 <div class="col" style="padding-right:0;">
                   <h2>Standardized CIE L*a*b* Formulation</h2>
-                  <p class="dropcap">Our multi-paradigm architecture separates structural preservation from semantic color inference. Because the L* lightness channel bypasses neural modification, the output never suffers from spatial blurring or loss of photographic grain.</p>
+                  <p class="dropcap">Our multi-paradigm architecture separates lightness from semantic color inference. The L* channel is not modified by the network, while predicted chrominance is generated at model resolution and upsampled separately.</p>
                   <p>All three architectures receive a standardized luminance tensor <code>(B, 1, 224, 224)</code> normalized to <code>[-1, 1]</code> and predict chrominance <code>(B, 2, 224, 224)</code> bounded by a <code>Tanh</code> activation.</p>
                 </div>
                 """,
