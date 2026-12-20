@@ -30,7 +30,7 @@ import streamlit as st
 import torch
 
 from src.dataset import VALID_CATEGORIES, resolve_data_path
-from src.model import build_colorizer, ENGINE_REGISTRY, _get_shared_anchor
+from src.model import build_colorizer, ENGINE_REGISTRY
 from src.utils import (
     rgb_to_lab,
     lab_to_rgb,
@@ -589,8 +589,6 @@ def colorize_image(
             preserve_aspect=False,
         )
         L_tensor = L_tensor.to(device)
-        # Warm shared fallback anchor before timing the paradigm's own architecture
-        _ = _get_shared_anchor(L_tensor.device)(L_tensor)
 
         t_arch = time.perf_counter()
         with torch.no_grad():
