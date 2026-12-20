@@ -673,7 +673,6 @@ st.markdown(
     f"""
     <div class="dateline">
       <span>{current_date_str}</span>
-      <span>MULTI-PARADIGM BENCHMARK (CNN vs GAN vs TRANSFORMER)</span>
     </div>
     <header class="masthead">
       <h1>WarnaIn</h1>
@@ -1149,16 +1148,3 @@ with tab_inspect:
                 unsafe_allow_html=True,
             )
 
-
-# ==========================================
-# 5. Double-Ruled Broadsheet Footer
-# ==========================================
-st.markdown(
-    """
-    <div class="foot">
-      <span>WarnaIn — Multi-Paradigm Deep Learning Colorization (CNN · GAN · Transformer)</span>
-      <span>LO3 &amp; LO4 Academic Benchmark Edition</span>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
