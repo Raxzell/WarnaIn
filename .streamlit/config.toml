@@ -6,6 +6,9 @@ secondaryBackgroundColor = "#F2F1ED"
 textColor = "#000000"
 font = "sans serif"
 
+[client]
+toolbarMode = "minimal"
+
 [server]
 headless = true
 port = 8501

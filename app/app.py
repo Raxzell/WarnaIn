@@ -80,14 +80,33 @@ st.markdown(
       }
 
       header[data-testid="stHeader"],
+      [data-testid="stHeader"],
+      .stAppHeader,
       [data-testid="stToolbar"],
+      .stAppToolbar,
       [data-testid="stDecoration"],
+      .stDecoration,
+      [data-testid="stStatusWidget"],
+      [data-testid="stExpandSidebarButton"],
       [data-testid="collapsedControl"],
       [data-testid="stHeaderActionElements"],
+      [data-testid="stBottom"],
       section[data-testid="stSidebar"],
       #MainMenu,
       footer {
         display: none !important;
+        height: 0 !important;
+        border: 0 !important;
+        box-shadow: none !important;
+      }
+
+      .stApp,
+      [data-testid="stAppViewContainer"],
+      section[data-testid="stMain"],
+      [data-testid="stAppScrollToBottomContainer"] {
+        border: 0 !important;
+        outline: none !important;
+        box-shadow: none !important;
       }
 
       .stApp {
@@ -104,6 +123,8 @@ st.markdown(
         padding: 24px 28px 48px !important;
         background-color: var(--sheet) !important;
         min-height: 100vh !important;
+        height: auto !important;
+        flex: 0 0 auto !important;
         border-left: 1px solid var(--hair) !important;
         border-right: 1px solid var(--hair) !important;
       }
