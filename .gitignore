@@ -51,12 +51,13 @@ assets/sample_images/vintage_bw_18*
 assets/sample_images/vintage_bw_19*
 assets/sample_images/vintage_bw_20*
 
-# Local staging, v2 backups, academic reports, and submission scripts
+# Local staging, v2 backups, academic reports, submission scripts, and local screenshots
 *_v2.py
 WarnaIn3/
 scripts/
 reports/
 keperluan submisi/
+screenshot/
 *.docx
 
 # OS generated files
