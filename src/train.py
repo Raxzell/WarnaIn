@@ -1,7 +1,9 @@
 """
-WarnaIn - Training Pipeline
-Implements training loop, validation, early stopping, LR scheduling,
-and model checkpointing for ResNet-based U-Net Colorizer.
+WarnaIn v3 - Training Pipeline
+Supports training all 3 Deep Learning paradigms on standardized CIE L*a*b* [-1, 1] tensors:
+  - resnet_unet: CNN ResNet-18 U-Net (Smooth L1 + MSE pixel regression)
+  - pix2pix:     Conditional GAN (U-Net Generator + 70x70 PatchGAN Discriminator)
+  - transformer: Vision Transformer Swin-UNet (Windowed Multi-Head Self-Attention)
 """
 
 import os
@@ -14,36 +16,37 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from src.dataset import ColorizationDataset, VALID_CATEGORIES
-from src.model import ResNetUNetColorizer
+from src.model import ResNetUNetColorizer, Pix2PixColorizer, TransformerColorizer
 from src.utils import calculate_psnr, calculate_ssim, tensor_to_rgb
 
 
 class ColorizationLoss(nn.Module):
     """
-    Combined Loss for Colorization:
-    Smooth L1 / L1 (robust to outliers) + MSE Loss (structural fidelity).
+    Combined Pixel Regression Loss:
+    Smooth L1 (robust to outliers) + MSE Loss (structural fidelity).
     """
-    def __init__(self, l1_weight: float = 1.0, mse_weight: float = 0.5):
-        super(ColorizationLoss, self).__init__()
+
+    def __init__(self, l1_weight: float = 0.7, mse_weight: float = 0.3):
+        super().__init__()
         self.smooth_l1 = nn.SmoothL1Loss(beta=0.1)
         self.mse = nn.MSELoss()
         self.l1_weight = l1_weight
         self.mse_weight = mse_weight
 
     def forward(self, pred_ab: torch.Tensor, target_ab: torch.Tensor) -> torch.Tensor:
-        loss_l1 = self.smooth_l1(pred_ab, target_ab)
-        loss_mse = self.mse(pred_ab, target_ab)
-        return (self.l1_weight * loss_l1) + (self.mse_weight * loss_mse)
+        return (self.l1_weight * self.smooth_l1(pred_ab, target_ab)) + (
+            self.mse_weight * self.mse(pred_ab, target_ab)
+        )
 
 
-def train_one_epoch(
+def train_regression_epoch(
     model: nn.Module,
     dataloader: DataLoader,
     criterion: nn.Module,
     optimizer: torch.optim.Optimizer,
     device: torch.device,
     epoch: int,
-    total_epochs: int
+    total_epochs: int,
 ) -> float:
     model.train()
     running_loss = 0.0
@@ -62,15 +65,64 @@ def train_one_epoch(
         running_loss += loss.item() * L_batch.size(0)
         pbar.set_postfix({"Loss": f"{loss.item():.4f}"})
 
-    epoch_loss = running_loss / len(dataloader.dataset)
-    return epoch_loss
+    return running_loss / max(1, len(dataloader.dataset))
+
+
+def train_pix2pix_epoch(
+    model: Pix2PixColorizer,
+    dataloader: DataLoader,
+    opt_g: torch.optim.Optimizer,
+    opt_d: torch.optim.Optimizer,
+    device: torch.device,
+    epoch: int,
+    total_epochs: int,
+    lambda_l1: float = 100.0,
+) -> tuple:
+    model.train()
+    criterion_gan = nn.BCEWithLogitsLoss()
+    criterion_l1 = nn.L1Loss()
+    g_running, d_running = 0.0, 0.0
+
+    pbar = tqdm(dataloader, desc=f"Epoch [{epoch}/{total_epochs}] Pix2Pix", leave=False)
+    for L_batch, ab_batch in pbar:
+        L_batch = L_batch.to(device)
+        ab_batch = ab_batch.to(device)
+
+        # 1. Update 70x70 PatchGAN Discriminator
+        opt_d.zero_grad()
+        fake_ab = model.generator(L_batch)
+        pred_real = model.discriminate(L_batch, ab_batch)
+        real_labels = torch.ones_like(pred_real, device=device)
+        loss_d_real = criterion_gan(pred_real, real_labels)
+
+        pred_fake = model.discriminate(L_batch, fake_ab.detach())
+        fake_labels = torch.zeros_like(pred_fake, device=device)
+        loss_d_fake = criterion_gan(pred_fake, fake_labels)
+
+        loss_d = 0.5 * (loss_d_real + loss_d_fake)
+        loss_d.backward()
+        opt_d.step()
+
+        # 2. Update U-Net Generator
+        opt_g.zero_grad()
+        pred_fake_g = model.discriminate(L_batch, fake_ab)
+        loss_g = criterion_gan(pred_fake_g, real_labels) + (criterion_l1(fake_ab, ab_batch) * lambda_l1)
+        loss_g.backward()
+        opt_g.step()
+
+        g_running += loss_g.item() * L_batch.size(0)
+        d_running += loss_d.item() * L_batch.size(0)
+        pbar.set_postfix({"G": f"{loss_g.item():.3f}", "D": f"{loss_d.item():.3f}"})
+
+    n = max(1, len(dataloader.dataset))
+    return g_running / n, d_running / n
 
 
 def validate(
     model: nn.Module,
     dataloader: DataLoader,
     criterion: nn.Module,
-    device: torch.device
+    device: torch.device,
 ) -> tuple:
     model.eval()
     running_loss = 0.0
@@ -86,7 +138,6 @@ def validate(
             loss = criterion(pred_ab, ab_batch)
             running_loss += loss.item() * L_batch.size(0)
 
-            # Sample metrics calculation on a subset of batch for speed
             for i in range(min(4, L_batch.size(0))):
                 orig_rgb = tensor_to_rgb(L_batch[i], ab_batch[i])
                 pred_rgb = tensor_to_rgb(L_batch[i], pred_ab[i])
@@ -106,12 +157,11 @@ def run_training(args):
     else:
         device = torch.device(args.device)
 
-    print(f"[INFO] WarnaIn Training Starting on device: {device}")
+    engine = args.engine.lower().strip()
+    print(f"[INFO] WarnaIn v3 Training Starting | Engine: {engine} | Device: {device}")
     os.makedirs(args.checkpoint_dir, exist_ok=True)
 
-    # 1. Dataset & DataLoaders
     category = getattr(args, "category", "general")
-    print(f"[INFO] Category mode: '{category}'")
     train_dataset = ColorizationDataset(
         image_dir=args.train_dir,
         image_size=(args.img_size, args.img_size),
@@ -130,7 +180,6 @@ def run_training(args):
 
     if len(train_dataset) == 0:
         print(f"[ERROR] No training images found in '{args.train_dir}'.")
-        print("Please place COCO validation images in 'data/raw' and run dataset splitting first.")
         return
 
     train_loader = DataLoader(
@@ -138,93 +187,107 @@ def run_training(args):
         batch_size=args.batch_size,
         shuffle=True,
         num_workers=args.num_workers,
-        pin_memory=True if device.type == "cuda" else False
+        pin_memory=(device.type == "cuda"),
     )
     val_loader = DataLoader(
         val_dataset,
         batch_size=args.batch_size,
         shuffle=False,
-        num_workers=args.num_workers
+        num_workers=args.num_workers,
     )
 
-    # 2. Model, Loss, Optimizer
-    model = ResNetUNetColorizer(backbone=args.backbone, pretrained=args.pretrained).to(device)
+    if engine == "resnet_unet":
+        model = ResNetUNetColorizer(pretrained_backbone=args.pretrained, use_pretrained_fallback=False).to(device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=1e-6)
+    elif engine == "pix2pix":
+        model = Pix2PixColorizer(use_pretrained_fallback=False).to(device)
+        opt_g = torch.optim.Adam(model.generator.parameters(), lr=args.lr, betas=(0.5, 0.999))
+        opt_d = torch.optim.Adam(model.discriminator.parameters(), lr=args.lr, betas=(0.5, 0.999))
+    elif engine == "transformer":
+        model = TransformerColorizer(embed_dim=48, window_size=7, use_pretrained_fallback=False).to(device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=1e-6)
+    else:
+        raise ValueError(f"Unsupported engine '{engine}'. Choose from ['resnet_unet', 'pix2pix', 'transformer'].")
+
     criterion = ColorizationLoss(l1_weight=args.l1_weight, mse_weight=args.mse_weight)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=1e-6)
-
-    # 3. Training Loop with Checkpointing & Early Stopping
     best_val_loss = float("inf")
-    patience = args.patience
     patience_counter = 0
-
-    print(f"[INFO] Commencing {args.epochs} Epochs. Train images: {len(train_dataset)}, Val images: {len(val_dataset)}")
 
     for epoch in range(1, args.epochs + 1):
         start_time = time.time()
-        train_loss = train_one_epoch(model, train_loader, criterion, optimizer, device, epoch, args.epochs)
+        if engine == "pix2pix":
+            g_loss, d_loss = train_pix2pix_epoch(
+                model, train_loader, opt_g, opt_d, device, epoch, args.epochs, lambda_l1=args.lambda_l1
+            )
+            train_metric_str = f"G_Loss: {g_loss:.4f} | D_Loss: {d_loss:.4f}"
+        else:
+            train_loss = train_regression_epoch(model, train_loader, criterion, optimizer, device, epoch, args.epochs)
+            scheduler.step()
+            train_metric_str = f"Train Loss: {train_loss:.4f}"
+
         val_loss, val_psnr, val_ssim = validate(model, val_loader, criterion, device)
-        scheduler.step()
         elapsed = time.time() - start_time
 
         print(
-            f"Epoch [{epoch:02d}/{args.epochs:02d}] "
-            f"Train Loss: {train_loss:.4f} | Val Loss: {val_loss:.4f} | "
-            f"PSNR: {val_psnr:.2f}dB | SSIM: {val_ssim:.4f} | "
-            f"Time: {elapsed:.1f}s"
+            f"Epoch [{epoch:02d}/{args.epochs:02d}] {train_metric_str} | "
+            f"Val Loss: {val_loss:.4f} | PSNR: {val_psnr:.2f}dB | SSIM: {val_ssim:.4f} | Time: {elapsed:.1f}s"
         )
 
-        # Checkpointing
-        is_best = val_loss < best_val_loss
-        if is_best:
+        if val_loss < best_val_loss:
             best_val_loss = val_loss
             patience_counter = 0
-            ckpt_filename = "best_model.pth" if category == "general" else f"best_model_{category}.pth"
+            ckpt_filename = f"{engine}_best.pth" if category == "general" else f"{engine}_{category}_best.pth"
             best_path = os.path.join(args.checkpoint_dir, ckpt_filename)
-            torch.save({
-                "epoch": epoch,
-                "category": category,
-                "model_state_dict": model.state_dict(),
-                "optimizer_state_dict": optimizer.state_dict(),
-                "val_loss": val_loss,
-                "val_psnr": val_psnr,
-                "val_ssim": val_ssim,
-            }, best_path)
-            print(f"  >>> Best model checkpoint saved to: {best_path}")
+            torch.save(
+                {
+                    "epoch": epoch,
+                    "arch": engine,
+                    "category": category,
+                    "model_state_dict": model.state_dict(),
+                    "val_loss": val_loss,
+                    "val_psnr": val_psnr,
+                    "val_ssim": val_ssim,
+                },
+                best_path,
+            )
+            print(f"  >>> Best checkpoint saved to: {best_path}")
         else:
             patience_counter += 1
-            if patience_counter >= patience:
-                print(f"[EARLY STOPPING] Validation loss stopped improving for {patience} epochs.")
+            if patience_counter >= args.patience:
+                print(f"[EARLY STOPPING] Validation loss stopped improving for {args.patience} epochs.")
                 break
 
     print("[SUCCESS] Training pipeline completed!")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="WarnaIn Training Script")
+    parser = argparse.ArgumentParser(description="WarnaIn v3 Multi-Paradigm Training Script")
+    parser.add_argument(
+        "--engine",
+        type=str,
+        default="resnet_unet",
+        choices=["resnet_unet", "pix2pix", "transformer"],
+        help="Paradigm architecture to train",
+    )
     parser.add_argument("--train_dir", type=str, default="data/splits/train")
     parser.add_argument("--val_dir", type=str, default="data/splits/val")
     parser.add_argument("--checkpoint_dir", type=str, default="checkpoints")
-    parser.add_argument(
-        "--category",
-        type=str,
-        default="general",
-        choices=list(VALID_CATEGORIES),
-        help="Semantic category to train on ('general' uses all categories)",
-    )
-    parser.add_argument("--backbone", type=str, default="resnet18", choices=["resnet18", "resnet34"])
+    parser.add_argument("--category", type=str, default="general", choices=list(VALID_CATEGORIES))
     parser.add_argument("--pretrained", action="store_true", default=True)
-    parser.add_argument("--img_size", type=int, default=256)
-    parser.add_argument("--batch_size", type=int, default=16)
-    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--img_size", type=int, default=224)
+    parser.add_argument("--batch_size", type=int, default=8)
+    parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--lr", type=float, default=2e-4)
-    parser.add_argument("--l1_weight", type=float, default=1.0)
-    parser.add_argument("--mse_weight", type=float, default=0.5)
+    parser.add_argument("--l1_weight", type=float, default=0.7)
+    parser.add_argument("--mse_weight", type=float, default=0.3)
+    parser.add_argument("--lambda_l1", type=float, default=100.0)
     parser.add_argument("--degrade_prob", type=float, default=0.2)
     parser.add_argument("--patience", type=int, default=7)
     parser.add_argument("--num_workers", type=int, default=0)
     parser.add_argument("--device", type=str, default="cuda")
-    parser.add_argument("--max_samples", type=int, default=0, help="Limit dataset size for fast testing (0 for all)")
+    parser.add_argument("--max_samples", type=int, default=0, help="Limit dataset size (0 for all)")
 
     args = parser.parse_args()
     run_training(args)

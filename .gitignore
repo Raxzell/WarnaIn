@@ -51,10 +51,13 @@ assets/sample_images/vintage_bw_18*
 assets/sample_images/vintage_bw_19*
 assets/sample_images/vintage_bw_20*
 
-# Version 2 & local submission folders
+# Local staging, v2 backups, academic reports, and submission scripts
 *_v2.py
+WarnaIn3/
 scripts/
+reports/
 keperluan submisi/
+*.docx
 
 # OS generated files
 .DS_Store
