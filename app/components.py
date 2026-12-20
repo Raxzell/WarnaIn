@@ -328,12 +328,18 @@ def render_paradigm_insight_cards():
     )
 
 
-def render_exhibition_gallery(plates: list):
+def render_exhibition_gallery(plates: list, engine_label: str = ""):
     """
     Renders an Editorial Exhibition Plate gallery at the bottom of the Studio page.
     """
     if not plates:
         return
+
+    deck_text = (
+        f"Side-by-side comparison of archival sample photographs restored live using the trained {engine_label} checkpoint in CIE L*a*b*."
+        if engine_label
+        else "Side-by-side comparison of archival sample photographs restored through domain-calibrated CIE L*a*b* neural inference."
+    )
 
     cards_html = []
     for idx, item in enumerate(plates):
@@ -370,7 +376,7 @@ def render_exhibition_gallery(plates: list):
         '<div class="exhibition-header">'
         '<span class="exhibition-kicker">ARCHIVAL EXHIBITION SUPPLEMENT</span>'
         '<h2 class="exhibition-h2">Selected Monochrome &amp; Restored Plates</h2>'
-        '<p class="exhibition-deck">Side-by-side comparison of archival sample photographs restored through domain-calibrated CIE L*a*b* neural inference.</p>'
+        f'<p class="exhibition-deck">{deck_text}</p>'
         '</div>'
         f'<div class="exhibition-grid">{joined_cards}</div>'
         '</section>'

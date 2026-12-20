@@ -612,12 +612,19 @@ def colorize_image(
 
 
 @st.cache_data(show_spinner=False)
-def build_exhibition_plates(sample_dir_path: str) -> list:
+def build_exhibition_plates(
+    _model,
+    sample_dir_path: str,
+    engine_key: str = "resnet_unet",
+    device: str = "cpu",
+    target_size: tuple = (224, 224),
+) -> list:
     specs = [
         {
             "plate_no": "PLATE I",
             "title": "Archival Studio Portrait",
             "filename": "vintage_portrait.jpg",
+            "category": "portraits",
             "category_label": "Human Portraits",
             "caption": "Restored with the Human Portraits chrominance prior, preserving natural skin-tone warmth and subtle shadow gradation.",
         },
@@ -625,20 +632,23 @@ def build_exhibition_plates(sample_dir_path: str) -> list:
             "plate_no": "PLATE II",
             "title": "Classical Stone Facade",
             "filename": "historic_building.jpg",
+            "category": "architecture",
             "category_label": "Architecture & Landmarks",
-            "caption": "Calibrated with the Architecture prior, separating warm masonry and timber midtones from crisp cerulean sky.",
+            "caption": "Calibrated with the Architecture prior, separating warm masonry and timber midtones from crisp sky tones.",
         },
         {
             "plate_no": "PLATE III",
             "title": "Alpine & Coastal Vista",
             "filename": "nature_landscape.jpg",
+            "category": "landscapes",
             "category_label": "Nature & Landscapes",
-            "caption": "Synthesized under the Landscapes prior, enhancing organic foliage greens and atmospheric horizon depth.",
+            "caption": "Synthesized under the Landscapes prior using the trained checkpoint on natural texture gradation.",
         },
         {
             "plate_no": "PLATE IV",
             "title": "Schoolchildren in Sukabumi",
             "filename": "vintage_bw_13_murid_sekolah_sukabumi.jpg",
+            "category": "portraits",
             "category_label": "Human Portraits",
             "caption": "Archival group portrait from Sukabumi restored with balanced facial warmth and natural colonial-era attire tones.",
         },
@@ -646,6 +656,7 @@ def build_exhibition_plates(sample_dir_path: str) -> list:
             "plate_no": "PLATE V",
             "title": "Pasar Senen, Old Batavia",
             "filename": "vintage_bw_01_pasar_senen_batavia.jpg",
+            "category": "architecture",
             "category_label": "Architecture & Landmarks",
             "caption": "Historic Pasar Senen streetscape in Batavia, recovering warm terracotta roofing, timber market stalls, and tropical daylight.",
         },
@@ -653,6 +664,7 @@ def build_exhibition_plates(sample_dir_path: str) -> list:
             "plate_no": "PLATE VI",
             "title": "Rice Terraces & Volcano Backdrop",
             "filename": "vintage_bw_12_sawah_latar_gunung_berapi.jpg",
+            "category": "landscapes",
             "category_label": "Nature & Landscapes",
             "caption": "Javanese paddy fields beneath a volcanic peak, calibrated for lush emerald terraces and distant mountain haze.",
         },
@@ -667,9 +679,22 @@ def build_exhibition_plates(sample_dir_path: str) -> list:
         gray_2d = cv2.cvtColor(rgb_src, cv2.COLOR_RGB2GRAY)
         bw_rgb = cv2.cvtColor(gray_2d, cv2.COLOR_GRAY2RGB)
 
-        base_name, _ = os.path.splitext(sp["filename"])
-        col_path = os.path.join(sample_dir_path, f"{base_name}_colorized.jpg")
-        col_rgb = np.array(Image.open(col_path).convert("RGB")) if os.path.exists(col_path) else rgb_src
+        if _model is not None:
+            col_rgb, _ = colorize_image(
+                model=_model,
+                rgb_or_gray=bw_rgb,
+                target_size=target_size,
+                vibrancy=1.00,
+                warmth_deg=0.0,
+                apply_clahe=False,
+                device=device,
+                category=sp["category"],
+            )
+        else:
+            base_name, _ = os.path.splitext(sp["filename"])
+            col_path = os.path.join(sample_dir_path, f"{base_name}_colorized.jpg")
+            col_rgb = np.array(Image.open(col_path).convert("RGB")) if os.path.exists(col_path) else rgb_src
+
         plates_out.append({
             "plate_no": sp["plate_no"],
             "title": sp["title"],
@@ -947,8 +972,17 @@ with tab_studio:
             unsafe_allow_html=True,
         )
 
-    exhibition_plates = build_exhibition_plates(sample_dir)
-    render_exhibition_gallery(exhibition_plates)
+    exhibition_plates = build_exhibition_plates(
+        model,
+        sample_dir,
+        engine_key=engine_key,
+        device=device_opt,
+        target_size=(224, 224),
+    )
+    render_exhibition_gallery(
+        exhibition_plates,
+        engine_label=chosen_engine_label.split(" (")[0],
+    )
 
 
 # ==========================================
